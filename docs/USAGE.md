@@ -26,9 +26,9 @@ Akses:
 
 Grafana → **Dashboards**:
 
-- **Services Overview** — tabel ringkas semua service (Service, Env, Up, Rate, Error 5xx %, p95).
+- **Services Overview** — tabel ringkas semua service (Service, env, Up, Rate, Error 5xx %, p95).
   - Dropdown **Env** untuk filter. Klik nilai kolom **Service** untuk drill-down.
-  - Panel tambahan: Request rate & Latency p95 per service (grafik).
+  - Panel tambahan: Services Up / Down, Total Request Rate, Request rate & Latency p95 per service (grafik).
 - **Folder `Services`** — satu dashboard per service (mis. `demo-app`), dibuat oleh
   `make dashboards`. Layout 5 baris:
   1. **Stat** (6 panel, latar berwarna): Up | Error Rate 5xx % | Latency p95 | In-Flight |
@@ -37,8 +37,8 @@ Grafana → **Dashboards**:
   3. **Diagnosis**: Request Rate by Path | Latency p95 per Path
   4. **Status**: Status Code Breakdown (lebar penuh)
   5. **Resource** (proses app, bukan container): CPU % | Goroutines | Open FDs
-- **Node Exporter Full** — CPU/RAM/disk host.
-- **Prometheus Self-Monitoring** — health Prometheus.
+- **Node Exporter Full** — CPU/RAM/disk host. **Tidak** diprovision (import manual).
+- **Prometheus Self-Monitoring** — health Prometheus. **Tidak** diprovision.
 
 Arti tiap panel, cara membaca saat ada masalah, dan ambang warna:
 **[DASHBOARD.md](./DASHBOARD.md)**.
@@ -184,20 +184,20 @@ Budget error = 0.5%. Burn-rate 1x berarti budget habis tepat 7 hari.
 
 ## 8. Cara membaca dashboard saat ada masalah
 
-Urutan yang dipakai saat demo / investigasi:
+Ringkas. Versi rinci (per skenario, dengan query siap pakai):
+**[DASHBOARD.md](./DASHBOARD.md)**.
 
-1. **Up** merah (baris 1) → service tak ter-scrape. Cek `targets/*.json` dan
-   apakah `curl <host>:8080/metrics` hidup.
-2. **Error Rate 5xx %** oranye/merah → ada error. Buka
-   **Error Rate 5xx by Path** (baris 2) untuk tahu endpoint mana.
-3. Buka **Live Log** (kanan baris 2). Bila perlu, filter:
-   `{service="..."} | json | level="error"`.
-4. Ambil `request_id` dari log error, lalu:
+1. Mulai dari **Services Overview**: `Services Down` > 0 atau kolom `Up = 0`.
+2. Klik nama service → dashboard detail.
+3. **Up** merah → service tak ter-scrape. Cek `targets/*.json` dan
+   `curl <host>:8080/metrics`.
+4. **Error Rate 5xx %** oranye/merah → lihat **Error Rate 5xx by Path** (baris 2),
+   lalu **Live Log** (kanan baris 2).
+5. Ambil `request_id` dari log error:
    `{service="..."} | json | request_id="<id>"` → semua baris request itu.
-5. **Latency p95** tinggi tapi error 0 → lihat **Latency p95 per Path** (baris 3),
-   cari path yang lambat.
-6. **Memory RSS / CPU / Goroutines** naik terus → kemungkinan bocor; di luar
-   scope dashboard, perlu profil aplikasi.
+6. **Latency p95** tinggi tapi error 0 → **Latency p95 per Path** (baris 3).
+7. **Memory RSS / CPU / Goroutines** naik terus → kemungkinan bocor; perlu profil
+   aplikasi, bukan dashboard.
 
 ## 9. Tambah alert baru
 

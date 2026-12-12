@@ -1,4 +1,56 @@
-# Membaca Dashboard Service
+# Membaca Dashboard
+
+Panduan membaca dashboard yang tersedia. Dua level:
+
+- **Services Overview** — ringkasan semua service, pintu masuk pertama.
+- **Dashboard per service** (`Services → <nama-service>`) — detail satu service.
+
+---
+
+# Bagian 1: Services Overview
+
+Dashboard ringkasan. Buka ini dulu untuk tahu service mana yang bermasalah.
+
+## Panel
+
+| Panel | Arti | Kosong / 0 berarti |
+|---|---|---|
+| `Services Up` | jumlah service yang bisa di-scrape | semua service mati |
+| `Services Down` | jumlah service yang gagal di-scrape | **semua sehat** (ini angka yang diharapkan 0) |
+| `Total Request Rate (req/s)` | total request per detik, semua service | tidak ada trafik |
+| Tabel `Services` | satu baris per service (lihat di bawah) | belum ada target |
+| `Request Rate by Service` | grafik trafik per service | tidak ada trafik |
+| `Latency p95 by Service (ms)` | grafik p95 per service | tidak ada trafik |
+
+## Tabel `Services`
+
+| Kolom | Arti |
+|---|---|
+| `Service` | nama service — **klik untuk drill-down** ke dashboard detail |
+| `env` | environment (`dev` / `staging` / `prod`) |
+| `Up` | 1 = hidup, 0 = mati (latar berwarna) |
+| `Rate (req/s)` | request per detik |
+| `Error 5xx (%)` | persen request 5xx (sel berwarna bila melewati ambang) |
+| `p95 (ms)` | 95% request lebih cepat dari ini |
+
+Grafana merefresh tiap 30 detik.
+
+## Dropdown `Env`
+
+Filter baris tabel dan grafik berdasarkan environment. Pilihan berasal dari label
+`env` di `targets/*.json`. Pilih `All` untuk melihat semuanya.
+
+## Cara memakai
+
+1. Lihat **`Services Down`**. Jika > 0, ada service mati — cari baris dengan
+   `Up = 0` di tabel.
+2. Lihat kolom **`Error 5xx (%)`** — sel berwarna menandakan service bermasalah.
+3. Lihat grafik **`Latency p95 by Service`** — garis yang menonjol = service lambat.
+4. **Klik nama service** di tabel → masuk ke dashboard detail service itu.
+
+---
+
+# Bagian 2: Dashboard per Service
 
 Panduan untuk dashboard per service (`Services → <nama-service>`). Untuk navigasi
 umum, lihat [USAGE.md](./USAGE.md) §2.
@@ -7,7 +59,6 @@ Dashboard ini dibuat otomatis oleh `scripts/gen-dashboards.py` dari `targets/*.j
 Semua service punya 14 panel yang sama dalam 5 baris.
 
 ## Tata letak
-
 ```
 ┌─────────┬─────────┬─────────┬─────────┬─────────┬─────────┐
 │   Up    │ Err 5xx │ p95 ms  │In-Flight│ Req/s   │ Mem RSS │  baris 1
@@ -148,3 +199,24 @@ make dashboards
 Muncul di Grafana ≤30 detik (provider `updateIntervalSeconds`). Dashboard
 bersifat **read-only**: perubahan panel dilakukan di `scripts/gen-dashboards.py`
 lalu commit, bukan lewat tombol Save di Grafana.
+
+---
+
+# Bagian 3: Dashboard lain
+
+Dua dashboard bawaan komunitas **tidak** diprovision dari repo ini:
+
+| Dashboard | Isi | Sumber |
+|---|---|---|
+| `Node Exporter Full` | CPU/RAM/disk/network host secara lengkap | import manual (Grafana.com, ID 1860) |
+| `Prometheus Self-Monitoring` | scrape duration, rule eval time, TSDB Prometheus | import manual |
+
+Keduanya **tersimpan di database Grafana**, bukan file. Artinya:
+
+- Tidak ikut `git` — hilang jika volume `grafana-data` dihapus.
+- Tidak dibuat ulang oleh `make dashboards`.
+- Untuk menghindari kehilangan, ekspor JSON-nya dan taruh di
+  `grafana-provisioning/dashboards/files/`.
+
+Cara impor: Grafana → **Dashboards** → **New** → **Import** → tempel ID
+(`1860` untuk Node Exporter Full) → pilih datasource **Prometheus** → Import.
