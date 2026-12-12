@@ -6,7 +6,9 @@ providers:
     type: file
     disableDeletion: false
     updateIntervalSeconds: 30
-    allowUiUpdates: true
+    # Dashboard hanya dari file (git). Save dari UI dinonaktifkan agar file
+    # dan DB Grafana tak saling timpa saat make dashboards jalan.
+    allowUiUpdates: false
     options:
       path: /etc/grafana/provisioning/dashboards/files
       foldersFromFilesStructure: true

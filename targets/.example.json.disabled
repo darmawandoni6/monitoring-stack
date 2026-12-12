@@ -1,0 +1,6 @@
+[
+  {
+    "targets": ["nama-service:8080"],
+    "labels": { "service": "nama-service", "env": "prod", "team": "backend" }
+  }
+]

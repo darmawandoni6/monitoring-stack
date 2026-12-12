@@ -44,9 +44,11 @@ podman-compose up -d --force-recreate alertmanager
 
 - **Mau pakai / operasikan stack** → [docs/USAGE.md](./docs/USAGE.md)
   (§2 dashboard, §6 log, §7 alert, §8 baca dashboard saat ada masalah).
-- **Mau pantau service sendiri** → [docs/ONBOARDING.md](./docs/ONBOARDING.md)
-  (kontrak metric + langkah `targets/<nama>.json`).
-- **Pindah ke server Docker** → [docs/USAGE.md](./docs/USAGE.md) §14.
+- **Developer: mau pantau service sendiri** → [CONTRIBUTING.md](./CONTRIBUTING.md)
+  (1 file `targets/<nama>.json` + PR, auto-merge).
+- **Mau pantau service sendiri (detail kontrak)** → [docs/ONBOARDING.md](./docs/ONBOARDING.md).
+- **DevOps: setup sekali** → [docs/USAGE.md](./docs/USAGE.md) §14.
+- **Pindah ke server Docker** → [docs/USAGE.md](./docs/USAGE.md) §15.
 
 ## Struktur
 

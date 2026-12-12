@@ -258,7 +258,59 @@ cd /home/doni/me/monitoring-stack && podman-compose up -d
 | Error/**rate** No data | `rate()` butuh ≥2 sampel; 1 hit `/boom` tak terlihat → tembak berulang, range 15m |
 | Alert tak kirim   | token Telegram valid di `alertmanager.yml`? rule `firing`? |
 
-## 14. Pindah ke Docker (produksi)
+## 14. DevOps: setup self-service (sekali)
+
+Setelah setup ini, developer menambah service lewat PR sendiri — DevOps tidak
+dipanggil lagi. Alur developer: [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+**1. Repo & branch protection**
+
+- Branch `master` di GitHub → Settings → Branches → required check
+  **Validate targets** (dari workflow di bawah).
+- Actions: Settings → General → Workflow permissions = **Read and write**
+  (dibutuhkan `gh pr merge`); izinkan *Allow GitHub Actions to create and
+  approve pull requests* bila memakai auto-merge.
+
+**2. CI**
+
+`.github/workflows/validate-targets.yml` sudah ada. Jalankan manual untuk uji:
+
+```sh
+python3 scripts/validate-targets.py
+docker run --rm -v "$PWD/alerts.yml:/alerts.yml:ro" \
+  --entrypoint promtool prom/prometheus check rules /alerts.yml
+```
+
+Auto-merge hanya terjadi bila file yang berubah **semua** di `targets/*.json`.
+Perubahan `prometheus.yml`/`alerts.yml` tetap perlu review DevOps.
+
+**3. Cron di server (yang menjalankan podman-compose)**
+
+```sh
+chmod +x scripts/autopull.sh
+crontab -e
+# tambahkan:
+*/2 * * * * /home/doni/me/monitoring-stack/scripts/autopull.sh >> /tmp/monitoring-autopull.log 2>&1
+```
+
+`autopull.sh` = `git pull --ff-only` + `make dashboards`. Tidak me-restart
+container: Prometheus (`refresh_interval: 30s`) dan Grafana
+(`updateIntervalSeconds: 30`) memuat ulang sendiri.
+
+Server **tidak boleh** punya commit lokal — `--ff-only` akan gagal dan alasannya
+tercatat di `/tmp/monitoring-autopull.log`.
+
+**4. Dashboard read-only dari file**
+
+`grafana-provisioning/dashboards/provider.yaml` memakai `allowUiUpdates: false`.
+Artinya dashboard hanya berasal dari `grafana-provisioning/dashboards/files/`.
+Mengubah panel harus lewat `scripts/gen-dashboards.py` lalu commit — bukan
+lewat tombol Save di UI.
+
+**Total waktu merge → tampil di Grafana: ≤2,5 menit.**
+
+## 15. Pindah ke Docker (produksi)
+
 
 Local memakai Podman; produksi memakai Docker. Config bersama yang **tidak berubah**:
 `prometheus.yml`, `alerts.yml`, `targets/*.json`, `grafana-provisioning/`, `loki-config.yaml`, `alertmanager.yml`.

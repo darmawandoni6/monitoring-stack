@@ -1,0 +1,59 @@
+name: Validate targets
+
+on:
+  pull_request:
+    paths:
+      - "targets/**"
+      - "alerts.yml"
+      - "prometheus.yml"
+      - "scripts/validate-targets.py"
+      - ".github/workflows/validate-targets.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate targets/*.json
+        run: python3 scripts/validate-targets.py
+
+      - name: Validate Prometheus rules
+        run: |
+          docker run --rm -v "$PWD/alerts.yml:/alerts.yml:ro" \
+            --entrypoint promtool prom/prometheus check rules /alerts.yml
+
+  # Hanya target yang berubah -> auto-merge tanpa review manual.
+  # Perubahan pada prometheus.yml/alerts.yml TIDAK auto-merge.
+  auto-merge:
+    needs: validate
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    steps:
+      - name: Check that only targets/ changed
+        id: scope
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          files=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" \
+            --jq '.[].filename')
+          echo "$files" | sed 's/^/  changed: /'
+          if echo "$files" | grep -qvE '^targets/[^/]+\.json$'; then
+            echo "scope=wide" >> "$GITHUB_OUTPUT"
+          else
+            echo "scope=targets" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge (targets only)
+        if: steps.scope.outputs.scope == 'targets'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr merge --squash --admin "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}"
+
+      - name: Needs review (config changed)
+        if: steps.scope.outputs.scope == 'wide'
+        run: echo "::notice::Perubahan config (prometheus.yml/alerts.yml) butuh review DevOps."
