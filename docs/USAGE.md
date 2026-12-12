@@ -30,17 +30,26 @@ Grafana → **Dashboards**:
   - Dropdown **Env** untuk filter. Klik nilai kolom **Service** untuk drill-down.
   - Panel tambahan: Request rate & Latency p95 per service (grafik).
 - **Folder `Services`** — satu dashboard per service (mis. `demo-app`), dibuat oleh
-  `make dashboards`. Layout 4 baris:
+  `make dashboards`. Layout 5 baris:
   1. **Stat**: Up | Request Rate | Error Rate 5xx % | Latency p95
   2. **Traffic & Latency**: Request Rate by Path | Latency p95 per Path
   3. **Errors**: Error Rate 5xx by Path | Status Code Breakdown
   4. **Runtime & Log**: In-Flight Requests (+ goroutines) | Live Log (Loki)
+  5. **Resource** (proses app, bukan container): Memory RSS | CPU % | Goroutines | Open FDs
 - **Node Exporter Full** — CPU/RAM/disk host.
 - **Prometheus Self-Monitoring** — health Prometheus.
 
 Catatan panel error:
 - `Error Rate 5xx (%)` pakai `or vector(0)` → tampil **0** saat tak ada error (bukan No data).
 - `Error Rate 5xx by Path` kosong saat tak ada error 5xx itu **normal** (series baru ada saat error terjadi).
+
+Catatan panel Resource:
+- Sumbernya metric **proses aplikasi** (`process_resident_memory_bytes`,
+  `process_cpu_seconds_total`, `go_goroutines`, `process_open_fds`) — bawaan
+  client library Go. Sama persis di Podman maupun Docker.
+- Bukan metric container. CPU/RAM container butuh cAdvisor (hanya di Docker host);
+  rootless Podman tidak mengeksposnya.
+- Untuk bahasa lain, sesuaikan nama metric (mis. Python: `process_*` juga tersedia).
 
 ## 3. Onboard service baru
 

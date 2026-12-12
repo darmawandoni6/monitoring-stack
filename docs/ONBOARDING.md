@@ -9,6 +9,9 @@ Monitoring ini **configurable**: menambah service baru **tidak** perlu mengubah 
      - `http_requests_total{method,path,status}` (counter)
      - `http_request_duration_seconds` (histogram)
      - `http_requests_in_flight` (gauge, opsional — panel In-Flight; fallback `go_goroutines`)
+   - Metric proses otomatis dari client library, dipakai panel Resource dashboard:
+     `process_resident_memory_bytes`, `process_cpu_seconds_total`,
+     `process_open_fds`, `go_goroutines`. Tidak perlu ditulis manual.
    - Lihat contoh di `demo-app/main.go`.
 2. **Health endpoint** `GET /healthz` (opsional tapi disarankan).
 3. **Jalan di network Podman `monitoring-stack_monitoring`** dan bisa di-resolve DNS

@@ -23,6 +23,10 @@ inhibit_rules:
     target_matchers: ["alertname=HighDiskUsage"]
     equal: ["instance", "mountpoint"]
 
+  # Service mati/monitoring mati: tahan Watchdog agar tidak menutupi masalah nyata
+  - source_matchers: ["alertname=~ServiceDown|PrometheusDown|AlertmanagerDown"]
+    target_matchers: ["alertname=Watchdog"]
+
 receivers:
   - name: "telegram-notifier"
     telegram_configs:

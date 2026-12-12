@@ -177,3 +177,23 @@ groups:
         annotations:
           summary: "Alertmanager DOWN"
           description: "Alertmanager {{ $labels.instance }} tidak merespons selama 2 menit."
+
+      # Aset monitoring sendiri (exporter/collector) mati = metric hilang diam-diam.
+      - alert: MonitoringTargetDown
+        expr: up{job=~"node-exporter|alloy"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Target monitoring DOWN: {{ $labels.job }}"
+          description: "{{ $labels.job }} ({{ $labels.instance }}) tidak bisa di-scrape 5 menit. Metric dari sumber ini hilang."
+
+      # Dead-man switch: selalu firing. Bila notifikasi Telegram berhenti,
+      # berarti rantai Prometheus->Alertmanager->Telegram putus.
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: info
+        annotations:
+          summary: "Watchdog"
+          description: "Alert selalu aktif. Jika pesan ini berhenti datang, pipeline alert sedang bermasalah."
