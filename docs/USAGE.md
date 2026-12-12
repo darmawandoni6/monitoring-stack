@@ -100,16 +100,26 @@ Telegram. Lihat di http://localhost:9093.
 
 ## 6. Lihat log
 
+**Aturan log:** yang masuk Loki **hanya** `error`, `warn`, dan `slow`
+(request >1 detik walau status 200). `/healthz` dan `/metrics` tidak pernah
+dilog. Endpoint berjalan normal (`info`) juga dibuang agar storage hemat.
+
 Grafana → **Explore** → datasource **Loki**:
 
 ```
-{job="systemd-journal"} |= "demo-app"
+{service="demo-app"}
 ```
 
 Semua log error:
 
 ```
-{job="systemd-journal"} |~ "(?i)error|panic|fail"
+{service="demo-app"} | json | level="error"
+```
+
+Request lambat (>1 detik):
+
+```
+{service="demo-app"} | json | level="slow"
 ```
 
 ## 7. Tambah alert baru

@@ -1,9 +1,42 @@
+// Journald host -> Loki.
+//
+// Kontainer rootless (Podman, LogDriver=journald) menulis ke journald dengan:
+//   _SYSTEMD_UNIT    = "user@1000.service"   (sama untuk semua container user)
+//   SYSLOG_IDENTIFIER = nama container       (mis. "demo-app", "monitoring-stack_loki_1")
+//
+// Label yang dipasang:
+//   unit    = nama systemd unit
+//   service = nama aplikasi (hanya untuk container/service yang dipantau),
+//             memakai kontrak label yang sama dengan metric.
+
 loki.relabel "journal" {
   forward_to = []
 
   rule {
     source_labels = ["__journal__systemd_unit"]
     target_label  = "unit"
+  }
+
+  // demo-app -> service="demo-app"; nama container yang dipantau ikut dipetakan.
+  rule {
+    source_labels = ["__journal_syslog_identifier"]
+    regex         = "^(demo-app|[a-z0-9-]+-app)(_[0-9]+)?$"
+    target_label  = "service"
+  }
+
+  // Hanya ikuti log container aplikasi yang dipantau (dan unit user Podman),
+  // agar log sistem lain tidak memenuhi storage.
+  rule {
+    source_labels = ["__journal_syslog_identifier"]
+    regex         = "^(demo-app|[a-z0-9-]+-app|monitoring-stack_[a-z0-9-]+_1|node-exporter)(_[0-9]+)?$"
+    action        = "keep"
+  }
+
+  // Lapis kedua: buang info/debug. Level error, warn, dan slow tetap lolos.
+  rule {
+    source_labels = ["__journal_message"]
+    regex         = "\"level\":\"(info|debug)\""
+    action        = "drop"
   }
 }
 

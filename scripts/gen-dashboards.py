@@ -97,7 +97,7 @@ def dashboard(svc):
                   targets=[{"refId": "A", "expr": f'sum by (path) (rate(http_requests_total{{{sel},status=~"5.."}}[$__rate_interval]))', "legendFormat": "{{path}}"}],
                   fieldConfig={"defaults": {"unit": "reqps", "custom": {"drawStyle": "bars", "fillOpacity": 30}}, "overrides": []}),
             panel(10, "logs", "Live Log",
-                  f'{{job="systemd-journal"}} |= "{svc}"',
+                  f'{{service="{svc}"}}',
                   {"h": 8, "w": 12, "x": 12, "y": 4}, ds=DS_LOKI,
                   options={"showTime": True, "sortOrder": "Descending", "wrapLogMessage": True}),
             # Baris 3: diagnosis trafik & latency per path.

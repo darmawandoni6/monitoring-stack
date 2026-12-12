@@ -350,7 +350,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{job=\"systemd-journal\"} |= \"demo-app\""
+          "expr": "{service=\"demo-app\"}"
         }
       ],
       "options": {
