@@ -50,21 +50,24 @@ Monitoring ini **configurable**: menambah service baru **tidak** perlu mengubah 
 
 ## Label
 
-| Label     | Wajib | Keterangan                                          |
-|-----------|-------|-----------------------------------------------------|
-| `service` | ya    | Nama service (dipakai dashboard & alert)            |
-| `env`     | ya*   | `dev` / `staging` / `prod` (default `dev` bila kosong) |
-| `team`    | tidak | Nama tim pemilik                                   |
+| Label          | Wajib | Keterangan                                          |
+|----------------|-------|-----------------------------------------------------|
+| `service`      | ya    | Nama service (dipakai dashboard & alert)            |
+| `env`          | ya*   | `dev` / `staging` / `prod` (default `dev` bila kosong) |
+| `latency_tier` | tidak | `fast` (<0.2s) / `normal` (default, <0.5s) / `slow` (<2s) — threshold alert p95 |
+| `team`         | tidak | Nama tim pemilik                                   |
 
 \* `env` diisi otomatis `dev` oleh Prometheus jika tidak diset.
 
 ## Alert otomatis (generik, berlaku semua service)
 
-| Alert                     | Kondisi                                  |
-|---------------------------|------------------------------------------|
-| `ServiceDown`             | `up{job="services"} == 0` selama 1m      |
-| `ServiceHighErrorRate`    | rasio 5xx > 5% selama 5m                 |
-| `ServiceHighLatencyP95`   | p95 latency > 0.5s selama 5m             |
+| Alert                                 | Kondisi                                  |
+|---------------------------------------|------------------------------------------|
+| `ServiceDown`                         | `up{job="services"} == 0` selama 1m      |
+| `ServiceHighErrorRate`                | rasio 5xx > 5% selama 5m                 |
+| `ServiceHighErrorRateCritical`        | rasio 5xx > 25% selama 5m                |
+| `ServiceHighLatencyP95Fast/Normal/Slow` | p95 melewati threshold tier (0.2/0.5/2s) |
+| `ServiceErrorBudgetBurnFast/Medium/Slow` | SLO availability 99.5% terbakar terlalu cepat |
 
 Tidak perlu menambah rule per service, selama metric RED standar dipakai.
 

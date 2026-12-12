@@ -145,11 +145,25 @@ Semua rule ada di `alerts.yml`. Severity menentukan rute Telegram:
 | `ServiceDown` | critical | 1m | `up == 0` — service tak bisa di-scrape |
 | `ServiceHighErrorRate` | warning | 5m | rasio 5xx >5% |
 | `ServiceHighErrorRateCritical` | critical | 5m | rasio 5xx >20% |
-| `ServiceHighLatencyP95` | warning | 5m | p95 >0.5s |
-| `ServiceHighLatencyP99` | warning | 5m | p99 >1s |
+| `ServiceHighLatencyP95Fast` | warning | 5m | p95 >0.2s, service `latency_tier=fast` |
+| `ServiceHighLatencyP95Normal` | warning | 5m | p95 >0.5s, tier `normal` (default) |
+| `ServiceHighLatencyP95Slow` | warning | 5m | p95 >2s, tier `slow` |
+| `ServiceHighLatencyP99Fast` | warning | 5m | p99 >0.5s, tier `fast` |
+| `ServiceHighLatencyP99Normal` | warning | 5m | p99 >1s, tier `normal` |
+| `ServiceHighLatencyP99Slow` | warning | 5m | p99 >4s, tier `slow` |
 | `ServiceClientErrorSpike` | info | 10m | lonjakan 4xx (klien salah pakai API) |
 | `ServiceNoTraffic` | info | 30m | up tapi 0 request 30 menit |
 | `ServiceFrequentRestarts` | warning | 0m | `process_start_time` bergeser (restart) |
+
+**SLO & error budget (availability 99.5% / 7 hari)**
+
+Budget error = 0.5%. Burn-rate 1x berarti budget habis tepat 7 hari.
+
+| Alert | Severity | For | Arti |
+|---|---|---|---|
+| `ServiceErrorBudgetBurnFast` | critical | 5m | >14.4x — budget habis ~11 jam, page |
+| `ServiceErrorBudgetBurnMedium` | warning | 30m | >6x — page, tren jelas |
+| `ServiceErrorBudgetBurnSlow` | info | 0m | >1x — akan habis sebelum SLO berakhir, tiket |
 
 **Host (node-exporter)**
 

@@ -37,6 +37,7 @@ $EDITOR targets/nama-service.json
 | `targets[0]` | ya | `host:port` yang bisa di-resolve dari container `prometheus` |
 | `labels.service` | ya | jadi nama dashboard + label query |
 | `labels.env` | tidak | `dev` (default), `staging`, `prod` |
+| `labels.latency_tier` | tidak | `normal` (default), `fast`, `slow` — menentukan threshold alert latency |
 | `labels.team` | tidak | ditampilkan di Services Overview |
 
 ## 3. Validasi lokal
