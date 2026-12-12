@@ -31,11 +31,12 @@ Grafana → **Dashboards**:
   - Panel tambahan: Request rate & Latency p95 per service (grafik).
 - **Folder `Services`** — satu dashboard per service (mis. `demo-app`), dibuat oleh
   `make dashboards`. Layout 5 baris:
-  1. **Stat**: Up | Request Rate | Error Rate 5xx % | Latency p95
-  2. **Traffic & Latency**: Request Rate by Path | Latency p95 per Path
-  3. **Errors**: Error Rate 5xx by Path | Status Code Breakdown
-  4. **Runtime & Log**: In-Flight Requests (+ goroutines) | Live Log (Loki)
-  5. **Resource** (proses app, bukan container): Memory RSS | CPU % | Goroutines | Open FDs
+  1. **Stat** (6 panel, latar berwarna): Up | Error Rate 5xx % | Latency p95 | In-Flight |
+     Request Rate | Memory RSS
+  2. **Error + bukti**: Error Rate 5xx by Path | Live Log
+  3. **Diagnosis**: Request Rate by Path | Latency p95 per Path
+  4. **Status**: Status Code Breakdown (lebar penuh)
+  5. **Resource** (proses app, bukan container): CPU % | Goroutines | Open FDs
 - **Node Exporter Full** — CPU/RAM/disk host.
 - **Prometheus Self-Monitoring** — health Prometheus.
 
@@ -98,29 +99,100 @@ Telegram. Lihat di http://localhost:9093.
 
 ## 6. Lihat log
 
-**Aturan log:** yang masuk Loki **hanya** `error`, `warn`, dan `slow`
+**Aturan log:** yang masuk Loki **hanya** `error` (5xx), `warn` (4xx), dan `slow`
 (request >1 detik walau status 200). `/healthz` dan `/metrics` tidak pernah
 dilog. Endpoint berjalan normal (`info`) juga dibuang agar storage hemat.
 
-Grafana → **Explore** → datasource **Loki**:
+Grafana → **Explore** → datasource **Loki**. Dasar:
 
 ```
 {service="demo-app"}
 ```
 
-Semua log error:
+### Resep pencarian
 
-```
-{service="demo-app"} | json | level="error"
+`| json` **wajib** ada sebelum memfilter field (`path`, `status`, `request_id`,
+`level`). Label stream (`service`, `job`) tak perlu `| json`.
+
+| Mau cari | Query |
+|---|---|
+| Semua error | `{service="demo-app"} \| json \| level="error"` |
+| Request lambat >1s | `{service="demo-app"} \| json \| level="slow"` |
+| By path | `{service="demo-app"} \| json \| path="/orders"` |
+| By status | `{service="demo-app"} \| json \| status >= 500` |
+| By request_id | `{service="demo-app"} \| json \| request_id="03af7cdf0744d17c"` |
+| By isi pesan error | `{service="demo-app"} \| json \| error=~"(?i)timeout\|refused"` |
+| Endpoint lambat | `{service="demo-app"} \| json \| path="/boom" \| latency_ms > 500` |
+
+Satu request lengkap: ambil `request_id` dari sembarang log, lalu filter
+`request_id="..."` untuk melihat semua baris request itu (log + error + panic).
+
+Hitung error per path (untuk panel):
+
+```logql
+sum by (path) (count_over_time({service="demo-app"} | json | level="error" [5m]))
 ```
 
-Request lambat (>1 detik):
+## 7. Daftar alert
 
-```
-{service="demo-app"} | json | level="slow"
-```
+Semua rule ada di `alerts.yml`. Severity menentukan rute Telegram:
+`critical` repeat 15m, `warning`/default 1h, `info` 6h.
 
-## 7. Tambah alert baru
+**Service**
+
+| Alert | Severity | For | Arti |
+|---|---|---|---|
+| `ServiceDown` | critical | 1m | `up == 0` — service tak bisa di-scrape |
+| `ServiceHighErrorRate` | warning | 5m | rasio 5xx >5% |
+| `ServiceHighErrorRateCritical` | critical | 5m | rasio 5xx >20% |
+| `ServiceHighLatencyP95` | warning | 5m | p95 >0.5s |
+| `ServiceHighLatencyP99` | warning | 5m | p99 >1s |
+| `ServiceClientErrorSpike` | info | 10m | lonjakan 4xx (klien salah pakai API) |
+| `ServiceNoTraffic` | info | 30m | up tapi 0 request 30 menit |
+| `ServiceFrequentRestarts` | warning | 0m | `process_start_time` bergeser (restart) |
+
+**Host (node-exporter)**
+
+| Alert | Severity | For | Arti |
+|---|---|---|---|
+| `HighCpuUsage` | warning | 15m | CPU >85% |
+| `LowMemory` | warning | 10m | memori tersisa <10% |
+| `HighDiskUsage` | warning | 10m | disk >80% |
+| `HighDiskUsageCritical` | critical | 5m | disk >90% |
+| `HighLoadAverage` | warning | 15m | load > jumlah CPU |
+| `HighSwapUsage` | warning | 10m | swap >80% |
+
+**Infra monitoring**
+
+| Alert | Severity | For | Arti |
+|---|---|---|---|
+| `PrometheusDown` | critical | 2m | Prometheus mati |
+| `LokiDown` | critical | 2m | Loki mati |
+| `AlertmanagerDown` | critical | 2m | Alertmanager mati |
+| `MonitoringTargetDown` | warning | 5m | target infra (`node-exporter`/`alloy`) mati |
+| `Watchdog` | info | — | dead-man switch: selalu firing; bila hilang, pipeline alert rusak |
+
+`Watchdog` ditekan otomatis (inhibit) saat `ServiceDown`, `PrometheusDown`, atau
+`AlertmanagerDown` aktif — biar tak dobel.
+
+## 8. Cara membaca dashboard saat ada masalah
+
+Urutan yang dipakai saat demo / investigasi:
+
+1. **Up** merah (baris 1) → service tak ter-scrape. Cek `targets/*.json` dan
+   apakah `curl <host>:8080/metrics` hidup.
+2. **Error Rate 5xx %** oranye/merah → ada error. Buka
+   **Error Rate 5xx by Path** (baris 2) untuk tahu endpoint mana.
+3. Buka **Live Log** (kanan baris 2). Bila perlu, filter:
+   `{service="..."} | json | level="error"`.
+4. Ambil `request_id` dari log error, lalu:
+   `{service="..."} | json | request_id="<id>"` → semua baris request itu.
+5. **Latency p95** tinggi tapi error 0 → lihat **Latency p95 per Path** (baris 3),
+   cari path yang lambat.
+6. **Memory RSS / CPU / Goroutines** naik terus → kemungkinan bocor; di luar
+   scope dashboard, perlu profil aplikasi.
+
+## 9. Tambah alert baru
 
 Edit `alerts.yml`, lalu reload Prometheus:
 
@@ -132,7 +204,7 @@ podman-compose up -d --force-recreate prometheus
 
 Verifikasi: `curl -s localhost:9090/api/v1/rules` → semua `health=ok`.
 
-## 7b. Kredensial Telegram (secrets)
+## 10. Kredensial Telegram (secrets)
 
 Token Telegram **tidak** ditulis di `alertmanager.yml`. Alertmanager membacanya
 dari file yang di-mount ke container:
@@ -156,12 +228,12 @@ Folder `secrets/` masuk `.gitignore` (tidak ikut commit). Setelah ganti isi:
 `curl -XPOST localhost:9093/-/reload`. Referensi di `alertmanager.yml`:
 `bot_token_file` / `chat_id_file`.
 
-## 8. Tambah / hapus service
+## 11. Tambah / hapus service
 
 - Tambah: buat `targets/<x>.json` → auto, ≤30 detik.
 - Hapus: hapus file → target hilang ≤30 detik.
 
-## 9. Setelah reboot
+## 12. Setelah reboot
 
 `restart: unless-stopped` aktif. Setup sekali:
 
@@ -176,7 +248,7 @@ Setelah login / reboot:
 cd /home/doni/me/monitoring-stack && podman-compose up -d
 ```
 
-## 10. Troubleshooting
+## 13. Troubleshooting
 
 | Gejala            | Cek                                                        |
 |-------------------|------------------------------------------------------------|
@@ -186,7 +258,7 @@ cd /home/doni/me/monitoring-stack && podman-compose up -d
 | Error/**rate** No data | `rate()` butuh ≥2 sampel; 1 hit `/boom` tak terlihat → tembak berulang, range 15m |
 | Alert tak kirim   | token Telegram valid di `alertmanager.yml`? rule `firing`? |
 
-## 11. Pindah ke Docker (produksi)
+## 14. Pindah ke Docker (produksi)
 
 Local memakai Podman; produksi memakai Docker. Config bersama yang **tidak berubah**:
 `prometheus.yml`, `alerts.yml`, `targets/*.json`, `grafana-provisioning/`, `loki-config.yaml`, `alertmanager.yml`.

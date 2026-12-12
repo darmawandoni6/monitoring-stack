@@ -23,10 +23,30 @@ menambah satu file target, tanpa mengubah config atau restart.
 ## Quick start
 
 ```sh
-podman-compose up -d
+podman-compose up -d            # nyalakan stack
+make dashboards                 # buat dashboard per service dari targets/*.json
 ```
 
 Grafana: http://localhost:3000 (`admin`/`admin`) → dashboard **Services Overview**.
+
+### Alert Telegram (opsional, sekali setup)
+
+```sh
+mkdir -p secrets
+printf '%s' '123456:AAxxxx' > secrets/bot_token    # token bot
+printf '%s' '123456789'     > secrets/chat_id      # chat id tujuan
+podman-compose up -d --force-recreate alertmanager
+```
+
+`secrets/` gitignored. Detail: [docs/USAGE.md](./docs/USAGE.md) §10.
+
+## Mulai dari mana
+
+- **Mau pakai / operasikan stack** → [docs/USAGE.md](./docs/USAGE.md)
+  (§2 dashboard, §6 log, §7 alert, §8 baca dashboard saat ada masalah).
+- **Mau pantau service sendiri** → [docs/ONBOARDING.md](./docs/ONBOARDING.md)
+  (kontrak metric + langkah `targets/<nama>.json`).
+- **Pindah ke server Docker** → [docs/USAGE.md](./docs/USAGE.md) §14.
 
 ## Struktur
 
