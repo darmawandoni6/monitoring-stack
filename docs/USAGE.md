@@ -40,15 +40,8 @@ Grafana → **Dashboards**:
 - **Node Exporter Full** — CPU/RAM/disk host.
 - **Prometheus Self-Monitoring** — health Prometheus.
 
-Catatan panel error:
-- `Error Rate 5xx (%)` pakai `or vector(0)` → tampil **0** saat tak ada error (bukan No data).
-- `Error Rate 5xx by Path` kosong saat tak ada error 5xx itu **normal** (series baru ada saat error terjadi).
-
-Catatan panel Resource:
-- Sumbernya metric **proses aplikasi** (`process_resident_memory_bytes`,
-  `process_cpu_seconds_total`, `go_goroutines`, `process_open_fds`) — bawaan
-  client library Go. Sama persis di Podman maupun Docker.
-- Untuk bahasa lain, sesuaikan nama metric (mis. Python: `process_*` juga tersedia).
+Arti tiap panel, cara membaca saat ada masalah, dan ambang warna:
+**[DASHBOARD.md](./DASHBOARD.md)**.
 
 ## 3. Onboard service baru
 

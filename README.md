@@ -44,6 +44,7 @@ podman-compose up -d --force-recreate alertmanager
 
 - **Mau pakai / operasikan stack** → [docs/USAGE.md](./docs/USAGE.md)
   (§2 dashboard, §6 log, §7 alert, §8 baca dashboard saat ada masalah).
+- **Arti tiap panel & cara membaca dashboard** → [docs/DASHBOARD.md](./docs/DASHBOARD.md).
 - **Developer: mau pantau service sendiri** → [CONTRIBUTING.md](./CONTRIBUTING.md)
   (1 file `targets/<nama>.json` + PR, auto-merge).
 - **Mau pantau service sendiri (detail kontrak)** → [docs/ONBOARDING.md](./docs/ONBOARDING.md).
