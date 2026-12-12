@@ -16,6 +16,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TARGETS = ROOT / "targets"
 ENVS = {"dev", "staging", "prod"}
+TIERS = {"fast", "normal", "slow"}
 HOSTPORT = re.compile(r"^[A-Za-z0-9._-]+:\d{1,5}$")
 
 
@@ -64,6 +65,10 @@ def main() -> int:
             env = labels.get("env", "dev")
             if env not in ENVS:
                 fail(errors, f"{where}: labels.env '{env}' harus salah satu {sorted(ENVS)}")
+
+            tier = labels.get("latency_tier", "normal")
+            if tier not in TIERS:
+                fail(errors, f"{where}: labels.latency_tier '{tier}' harus salah satu {sorted(TIERS)}")
 
     if errors:
         print(f"{len(errors)} masalah ditemukan:", file=sys.stderr)

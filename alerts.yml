@@ -31,7 +31,7 @@ groups:
       - alert: ServiceHighErrorRate
         expr: |
           sum by (service, env) (rate(http_requests_total{job="services",status=~"5.."}[5m]))
-            / sum by (service, env) (rate(http_requests_total{job="services"}[5m])) > 0.05
+            / (sum by (service, env) (rate(http_requests_total{job="services"}[5m])) > 0) > 0.05
         for: 5m
         labels:
           severity: warning
@@ -39,22 +39,48 @@ groups:
           summary: "Error rate 5xx {{ $labels.service }} ({{ $labels.env }}) tinggi"
           description: "Rasio respons 5xx {{ humanizePercentage $value }} selama 5 menit (threshold 5%)."
 
-      - alert: ServiceHighLatencyP95
+      # Latency alert dipecah per tier (label latency_tier dari targets/*.json).
+      # Tier menentukan threshold; default "normal" bila target tak mengisi.
+      - alert: ServiceHighLatencyP95Fast
         expr: |
           histogram_quantile(0.95,
-            sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job="services"}[5m]))
+            sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job="services",latency_tier="fast"}[5m]))
+          ) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latensi p95 {{ $labels.service }} ({{ $labels.env }}) tinggi"
+          description: "p95 latensi {{ printf \"%.3f\" $value }}s selama 5 menit (tier fast, threshold 0.2s)."
+
+      - alert: ServiceHighLatencyP95Normal
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job="services",latency_tier="normal"}[5m]))
           ) > 0.5
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "Latensi p95 {{ $labels.service }} ({{ $labels.env }}) tinggi"
-          description: "p95 latensi {{ printf \"%.3f\" $value }}s selama 5 menit (threshold 0.5s)."
+          description: "p95 latensi {{ printf \"%.3f\" $value }}s selama 5 menit (tier normal, threshold 0.5s)."
+
+      - alert: ServiceHighLatencyP95Slow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job="services",latency_tier="slow"}[5m]))
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latensi p95 {{ $labels.service }} ({{ $labels.env }}) tinggi"
+          description: "p95 latensi {{ printf \"%.3f\" $value }}s selama 5 menit (tier slow, threshold 2s)."
 
       - alert: ServiceHighErrorRateCritical
         expr: |
           sum by (service, env) (rate(http_requests_total{job="services",status=~"5.."}[5m]))
-            / sum by (service, env) (rate(http_requests_total{job="services"}[5m])) > 0.25
+            / (sum by (service, env) (rate(http_requests_total{job="services"}[5m])) > 0) > 0.25
         for: 5m
         labels:
           severity: critical
@@ -62,22 +88,46 @@ groups:
           summary: "Error rate 5xx KRITIS {{ $labels.service }} ({{ $labels.env }})"
           description: "Rasio respons 5xx {{ humanizePercentage $value }} selama 5 menit (threshold 25%)."
 
-      - alert: ServiceHighLatencyP99
+      - alert: ServiceHighLatencyP99Fast
         expr: |
           histogram_quantile(0.99,
-            sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job="services"}[5m]))
+            sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job="services",latency_tier="fast"}[5m]))
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latensi p99 {{ $labels.service }} ({{ $labels.env }}) tinggi"
+          description: "p99 latensi {{ printf \"%.3f\" $value }}s selama 5 menit (tier fast, threshold 0.5s)."
+
+      - alert: ServiceHighLatencyP99Normal
+        expr: |
+          histogram_quantile(0.99,
+            sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job="services",latency_tier="normal"}[5m]))
           ) > 1
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "Latensi p99 {{ $labels.service }} ({{ $labels.env }}) tinggi"
-          description: "p99 latensi {{ printf \"%.3f\" $value }}s selama 5 menit (threshold 1s)."
+          description: "p99 latensi {{ printf \"%.3f\" $value }}s selama 5 menit (tier normal, threshold 1s)."
+
+      - alert: ServiceHighLatencyP99Slow
+        expr: |
+          histogram_quantile(0.99,
+            sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job="services",latency_tier="slow"}[5m]))
+          ) > 4
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latensi p99 {{ $labels.service }} ({{ $labels.env }}) tinggi"
+          description: "p99 latensi {{ printf \"%.3f\" $value }}s selama 5 menit (tier slow, threshold 4s)."
 
       - alert: ServiceClientErrorSpike
         expr: |
           sum by (service, env) (rate(http_requests_total{job="services",status=~"4.."}[5m]))
-            / sum by (service, env) (rate(http_requests_total{job="services"}[5m])) > 0.30
+            / (sum by (service, env) (rate(http_requests_total{job="services"}[5m])) > 0) > 0.30
         for: 10m
         labels:
           severity: info
@@ -87,7 +137,7 @@ groups:
 
       - alert: ServiceNoTraffic
         expr: |
-          sum by (service, env) (rate(http_requests_total{job="services"}[15m])) == 0
+          absent(rate(http_requests_total{job="services"}[15m]))
             and on (service, env) sum by (service, env) (up{job="services"}) == 1
         for: 30m
         labels:
@@ -105,12 +155,63 @@ groups:
           summary: "{{ $labels.service }} ({{ $labels.env }}) sering restart"
           description: "Terdeteksi {{ $value }} restart dalam 1 jam terakhir (threshold 3)."
 
+  # SLO availability per service: target 99.5% selama 7 hari (matches
+  # retention). Error budget = 0.5%. Burn-rate 1x = habis tepat 7 hari.
+  # Multi-window (Google SRE): 14.4x -> page, 6x -> page, 1x -> tiket.
+  - name: slo-alerts
+    rules:
+      # Burn fast: 2% budget terpakai dalam 1 jam.
+      - alert: ServiceErrorBudgetBurnFast
+        expr: |
+          (
+            sum by (service, env) (rate(http_requests_total{job="services",status=~"5.."}[1h]))
+              / (sum by (service, env) (rate(http_requests_total{job="services"}[1h])) > 0)
+          ) > 14.4 * 0.005
+        for: 5m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: "Burn-rate cepat {{ $labels.service }} ({{ $labels.env }})"
+          description: "Error budget terbakar {{ printf \"%.1f\" $value }}x lipat (threshold 14.4x). Sisa budget 7 hari habis dalam ~11 jam."
+
+      # Burn medium: 10% budget terpakai dalam 6 jam.
+      - alert: ServiceErrorBudgetBurnMedium
+        expr: |
+          (
+            sum by (service, env) (rate(http_requests_total{job="services",status=~"5.."}[6h]))
+              / (sum by (service, env) (rate(http_requests_total{job="services"}[6h])) > 0)
+          ) > 6 * 0.005
+        for: 30m
+        labels:
+          severity: warning
+          slo: availability
+        annotations:
+          summary: "Burn-rate sedang {{ $labels.service }} ({{ $labels.env }})"
+          description: "Error budget terbakar {{ printf \"%.1f\" $value }}x lipat (threshold 6x)."
+
+      # Burn lambat: budget habis tepat saat SLO berakhir -> tiket, bukan page.
+      - alert: ServiceErrorBudgetBurnSlow
+        expr: |
+          (
+            sum by (service, env) (rate(http_requests_total{job="services",status=~"5.."}[3d]))
+              / (sum by (service, env) (rate(http_requests_total{job="services"}[3d])) > 0)
+          ) > 1 * 0.005
+        for: 0m
+        labels:
+          severity: info
+          slo: availability
+        annotations:
+          summary: "Burn-rate lambat {{ $labels.service }} ({{ $labels.env }})"
+          description: "Pada laju ini error budget 7 hari akan habis sebelum SLO berakhir."
+
   - name: infra-alerts
     rules:
       - alert: HighDiskUsage
         expr: |
           100 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
-            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) * 100 > 85
+            / on (instance, device, mountpoint)
+            node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) * 100 > 85
         for: 10m
         labels:
           severity: warning
@@ -121,7 +222,8 @@ groups:
       - alert: HighDiskUsageCritical
         expr: |
           100 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
-            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) * 100 > 95
+            / on (instance, device, mountpoint)
+            node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) * 100 > 95
         for: 5m
         labels:
           severity: critical

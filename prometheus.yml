@@ -43,3 +43,8 @@ scrape_configs:
         regex: ""
         target_label: service
         replacement: "unknown"
+      # tier latency menentukan threshold alert p95/p99 (fast/normal/slow)
+      - source_labels: ["latency_tier"]
+        regex: ""
+        target_label: latency_tier
+        replacement: "normal"
