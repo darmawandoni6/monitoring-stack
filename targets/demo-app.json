@@ -1,0 +1,10 @@
+[
+  {
+    "targets": ["demo-app:8080"],
+    "labels": {
+      "service": "demo-app",
+      "env": "dev",
+      "team": "demo"
+    }
+  }
+]

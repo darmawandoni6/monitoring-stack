@@ -1,0 +1,54 @@
+global:
+  scrape_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - "alerts.yml"
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+  - job_name: "node-exporter"
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: "loki"
+    static_configs:
+      - targets: ["loki:3100"]
+
+  - job_name: "alertmanager"
+    static_configs:
+      - targets: ["alertmanager:9093"]
+
+  # Auto-discovery: onboard service baru cukup tambah file di targets/*.json
+  # tanpa edit file ini dan tanpa restart Prometheus.
+  - job_name: "services"
+    file_sd_configs:
+      - files:
+          - "/etc/prometheus/targets/*.json"
+        refresh_interval: 30s
+    relabel_configs:
+      # default env bila target tak set env sendiri
+      - source_labels: ["env"]
+        regex: ""
+        target_label: env
+        replacement: "dev"
+      # tentukan nama service dari label service; fallback ke job/instance
+      - source_labels: ["service"]
+        regex: ""
+        target_label: service
+        replacement: "unknown"
+
+  # --- Produksi (Docker) ---
+  # cAdvisor jalan normal pada host Docker (bukan rootless Podman), sehingga
+  # bisa membaca cgroup container. Aktifkan blok ini saat deploy di Docker,
+  # dan pastikan service `cadvisor` ada di compose produksi.
+  #
+  # - job_name: "cadvisor"
+  #   static_configs:
+  #     - targets: ["cadvisor:8080"]

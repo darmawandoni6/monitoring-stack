@@ -1,0 +1,39 @@
+route:
+  receiver: "telegram-notifier"
+  group_by: ["alertname", "service"]
+  group_wait: 10s
+  group_interval: 5m
+  repeat_interval: 1h
+  routes:
+    - matchers: ["severity=critical"]
+      receiver: "telegram-notifier"
+      repeat_interval: 15m
+    - matchers: ["severity=info"]
+      receiver: "telegram-notifier"
+      repeat_interval: 6h
+
+inhibit_rules:
+  # Saat service mati / monitoring mati, tahan alert turunan agar tidak spam
+  - source_matchers: ["alertname=~ServiceDown|PrometheusDown|LokiDown|AlertmanagerDown"]
+    target_matchers: ["alertname=~ServiceHighErrorRate|ServiceHighErrorRateCritical|ServiceHighLatencyP95|ServiceHighLatencyP99|ServiceClientErrorSpike|ServiceNoTraffic"]
+    equal: ["service"]
+
+  # Disk kritis sudah mewakili warning disk pada mount yang sama
+  - source_matchers: ["alertname=HighDiskUsageCritical"]
+    target_matchers: ["alertname=HighDiskUsage"]
+    equal: ["instance", "mountpoint"]
+
+receivers:
+  - name: "telegram-notifier"
+    telegram_configs:
+      - bot_token_file: "/etc/alertmanager/secrets/bot_token"
+        chat_id_file: "/etc/alertmanager/secrets/chat_id"
+        parse_mode: "HTML"
+        send_resolved: true
+        message: |
+          {{ range .Alerts }}
+          {{ if eq .Status "firing" }}🚨 <b>FIRING</b>{{ else }}✅ <b>RESOLVED</b>{{ end }} [{{ .Labels.severity }}]
+          <b>{{ .Annotations.summary }}</b>
+          {{ .Annotations.description }}
+          {{ if .Labels.service }}service: <code>{{ .Labels.service }}</code>{{ if .Labels.env }} ({{ .Labels.env }}){{ end }}{{ end }}
+          {{ end }}

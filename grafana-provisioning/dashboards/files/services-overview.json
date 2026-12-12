@@ -1,0 +1,107 @@
+{
+  "uid": "services-overview",
+  "title": "Services Overview",
+  "tags": ["services", "overview"],
+  "timezone": "browser",
+  "editable": true,
+  "schemaVersion": 39,
+  "version": 2,
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      { "name": "ds_prom", "label": "Prometheus", "type": "datasource", "query": "prometheus", "current": {}, "hide": 0 },
+      {
+        "name": "env", "label": "Env", "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${ds_prom}" },
+        "query": "label_values(up{job=\"services\"}, env)",
+        "includeAll": true, "allValue": ".*", "multi": true,
+        "refresh": 2, "sort": 1, "current": {}
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Services Up",
+      "datasource": { "type": "prometheus", "uid": "${ds_prom}" },
+      "gridPos": { "h": 4, "w": 8, "x": 0, "y": 0 },
+      "targets": [ { "refId": "A", "expr": "sum(up{job=\"services\",env=~\"$env\"})", "instant": true } ],
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] } }, "overrides": [] }
+    },
+    {
+      "id": 2, "type": "stat", "title": "Services Down",
+      "datasource": { "type": "prometheus", "uid": "${ds_prom}" },
+      "gridPos": { "h": 4, "w": 8, "x": 8, "y": 0 },
+      "targets": [ { "refId": "A", "expr": "count(up{job=\"services\",env=~\"$env\"} == 0)", "instant": true } ],
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] } }, "overrides": [] }
+    },
+    {
+      "id": 3, "type": "stat", "title": "Total Request Rate (req/s)",
+      "datasource": { "type": "prometheus", "uid": "${ds_prom}" },
+      "gridPos": { "h": 4, "w": 8, "x": 16, "y": 0 },
+      "targets": [ { "refId": "A", "expr": "sum(rate(http_requests_total{job=\"services\",env=~\"$env\"}[$__rate_interval]))" } ],
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": { "defaults": { "unit": "reqps", "decimals": 2 }, "overrides": [] }
+    },
+    {
+      "id": 4, "type": "table", "title": "Services (klik Service untuk drill-down)",
+      "datasource": { "type": "prometheus", "uid": "${ds_prom}" },
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 4 },
+      "targets": [
+        { "refId": "A", "format": "table", "instant": true,
+          "expr": "up{job=\"services\",env=~\"$env\"}" },
+        { "refId": "B", "format": "table", "instant": true,
+          "expr": "sum by (service, env) (rate(http_requests_total{job=\"services\",env=~\"$env\"}[$__rate_interval]))" },
+        { "refId": "C", "format": "table", "instant": true,
+          "expr": "100 * sum by (service, env) (rate(http_requests_total{job=\"services\",env=~\"$env\",status=~\"5..\"}[$__rate_interval])) / sum by (service, env) (rate(http_requests_total{job=\"services\",env=~\"$env\"}[$__rate_interval]))" },
+        { "refId": "D", "format": "table", "instant": true,
+          "expr": "1000 * histogram_quantile(0.95, sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job=\"services\",env=~\"$env\"}[$__rate_interval])))" }
+      ],
+      "transformations": [
+        { "id": "labelsToFields", "options": { "mode": "columns", "keepLabels": ["service", "env"] } },
+        { "id": "joinByField", "options": { "byField": "service", "mode": "outer" } },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "Time 1": true, "Time 2": true, "Time 3": true, "Time 4": true, "instance": true, "job": true, "__name__": true, "team": true, "env 1": true, "env 2": true, "env 3": true },
+            "renameByName": { "Value #A": "Up", "Value #B": "Rate (req/s)", "Value #C": "Error 5xx (%)", "Value #D": "p95 (ms)" },
+            "indexByName": { "service": 0, "env": 1, "Up": 2, "Rate (req/s)": 3, "Error 5xx (%)": 4, "p95 (ms)": 5 }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto", "cellOptions": { "type": "auto" } } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Up" },
+            "properties": [ { "id": "mappings", "value": [ { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } } ] } ] },
+          { "matcher": { "id": "byName", "options": "Rate (req/s)" },
+            "properties": [ { "id": "unit", "value": "reqps" }, { "id": "decimals", "value": 2 } ] },
+          { "matcher": { "id": "byName", "options": "Error 5xx (%)" },
+            "properties": [ { "id": "unit", "value": "percent" }, { "id": "decimals", "value": 2 },
+              { "id": "thresholds", "value": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "orange", "value": 1 }, { "color": "red", "value": 5 } ] } },
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } } ] },
+          { "matcher": { "id": "byName", "options": "p95 (ms)" },
+            "properties": [ { "id": "unit", "value": "ms" }, { "id": "decimals", "value": 1 } ] },
+          { "matcher": { "id": "byName", "options": "service" },
+            "properties": [ { "id": "links", "value": [ { "title": "Drill-down", "url": "/d/svc-${__value.raw}" } ] } ] }
+        ]
+      }
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Request Rate by Service",
+      "datasource": { "type": "prometheus", "uid": "${ds_prom}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [ { "refId": "A", "expr": "sum by (service, env) (rate(http_requests_total{job=\"services\",env=~\"$env\"}[$__rate_interval]))", "legendFormat": "{{service}}/{{env}}" } ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] }
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Latency p95 by Service (ms)",
+      "datasource": { "type": "prometheus", "uid": "${ds_prom}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [ { "refId": "A", "expr": "1000 * histogram_quantile(0.95, sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job=\"services\",env=~\"$env\"}[$__rate_interval])))", "legendFormat": "{{service}}/{{env}}" } ],
+      "fieldConfig": { "defaults": { "unit": "ms", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] }
+    }
+  ]
+}

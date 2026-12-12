@@ -1,0 +1,179 @@
+groups:
+  - name: service-alerts
+    rules:
+      - alert: ServiceDown
+        expr: up{job="services"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.service }} ({{ $labels.env }}) DOWN"
+          description: "Target {{ $labels.instance }} tidak merespons selama 1 menit."
+
+      - alert: HighCpuUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU tinggi di {{ $labels.instance }}"
+          description: "Penggunaan CPU {{ printf \"%.1f\" $value }}% selama 15 menit terakhir (threshold 90%)."
+
+      - alert: LowMemory
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memori hampir habis di {{ $labels.instance }}"
+          description: "Penggunaan RAM {{ printf \"%.1f\" $value }}% selama 10 menit terakhir (threshold 90%)."
+
+      - alert: ServiceHighErrorRate
+        expr: |
+          sum by (service, env) (rate(http_requests_total{job="services",status=~"5.."}[5m]))
+            / sum by (service, env) (rate(http_requests_total{job="services"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Error rate 5xx {{ $labels.service }} ({{ $labels.env }}) tinggi"
+          description: "Rasio respons 5xx {{ humanizePercentage $value }} selama 5 menit (threshold 5%)."
+
+      - alert: ServiceHighLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job="services"}[5m]))
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latensi p95 {{ $labels.service }} ({{ $labels.env }}) tinggi"
+          description: "p95 latensi {{ printf \"%.3f\" $value }}s selama 5 menit (threshold 0.5s)."
+
+      - alert: ServiceHighErrorRateCritical
+        expr: |
+          sum by (service, env) (rate(http_requests_total{job="services",status=~"5.."}[5m]))
+            / sum by (service, env) (rate(http_requests_total{job="services"}[5m])) > 0.25
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Error rate 5xx KRITIS {{ $labels.service }} ({{ $labels.env }})"
+          description: "Rasio respons 5xx {{ humanizePercentage $value }} selama 5 menit (threshold 25%)."
+
+      - alert: ServiceHighLatencyP99
+        expr: |
+          histogram_quantile(0.99,
+            sum by (le, service, env) (rate(http_request_duration_seconds_bucket{job="services"}[5m]))
+          ) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latensi p99 {{ $labels.service }} ({{ $labels.env }}) tinggi"
+          description: "p99 latensi {{ printf \"%.3f\" $value }}s selama 5 menit (threshold 1s)."
+
+      - alert: ServiceClientErrorSpike
+        expr: |
+          sum by (service, env) (rate(http_requests_total{job="services",status=~"4.."}[5m]))
+            / sum by (service, env) (rate(http_requests_total{job="services"}[5m])) > 0.30
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "Error 4xx {{ $labels.service }} ({{ $labels.env }}) tinggi"
+          description: "Rasio respons 4xx {{ humanizePercentage $value }} selama 10 menit (threshold 30%)."
+
+      - alert: ServiceNoTraffic
+        expr: |
+          sum by (service, env) (rate(http_requests_total{job="services"}[15m])) == 0
+            and on (service, env) sum by (service, env) (up{job="services"}) == 1
+        for: 30m
+        labels:
+          severity: info
+        annotations:
+          summary: "{{ $labels.service }} ({{ $labels.env }}) tanpa trafik"
+          description: "Service hidup tetapi tidak menerima request selama 30 menit."
+
+      - alert: ServiceFrequentRestarts
+        expr: changes(process_start_time_seconds{job="services"}[1h]) > 3
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} ({{ $labels.env }}) sering restart"
+          description: "Terdeteksi {{ $value }} restart dalam 1 jam terakhir (threshold 3)."
+
+  - name: infra-alerts
+    rules:
+      - alert: HighDiskUsage
+        expr: |
+          100 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk hampir penuh: {{ $labels.mountpoint }}"
+          description: "Mount {{ $labels.mountpoint }} terpakai {{ printf \"%.1f\" $value }}% (threshold 85%)."
+
+      - alert: HighDiskUsageCritical
+        expr: |
+          100 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) * 100 > 95
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Disk KRITIS: {{ $labels.mountpoint }}"
+          description: "Mount {{ $labels.mountpoint }} terpakai {{ printf \"%.1f\" $value }}% (threshold 95%)."
+
+      - alert: HighLoadAverage
+        expr: node_load1 > count(node_cpu_seconds_total{mode="idle"}) * 2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Load average tinggi di {{ $labels.instance }}"
+          description: "Load 1m {{ printf \"%.2f\" $value }} melebihi 2x jumlah core selama 15 menit."
+
+      - alert: HighSwapUsage
+        expr: |
+          node_memory_SwapTotal_bytes > 0
+            and (1 - node_memory_SwapFree_bytes / node_memory_SwapTotal_bytes) * 100 > 80
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Swap hampir habis di {{ $labels.instance }}"
+          description: "Penggunaan swap {{ printf \"%.1f\" $value }}% (threshold 80%)."
+
+  - name: pipeline-alerts
+    rules:
+      - alert: PrometheusDown
+        expr: up{job="prometheus"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus DOWN"
+          description: "Prometheus {{ $labels.instance }} tidak merespons selama 2 menit."
+
+      - alert: LokiDown
+        expr: up{job="loki"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Loki DOWN"
+          description: "Loki {{ $labels.instance }} tidak merespons selama 2 menit."
+
+      - alert: AlertmanagerDown
+        expr: up{job="alertmanager"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Alertmanager DOWN"
+          description: "Alertmanager {{ $labels.instance }} tidak merespons selama 2 menit."

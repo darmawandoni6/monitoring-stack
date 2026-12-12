@@ -1,0 +1,8 @@
+secrets/
+.env
+.env.*
+!.env.example
+demo-app/demo-app
+grafana-data/
+loki-data/
+prometheus-data/
