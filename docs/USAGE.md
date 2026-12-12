@@ -47,8 +47,6 @@ Catatan panel Resource:
 - Sumbernya metric **proses aplikasi** (`process_resident_memory_bytes`,
   `process_cpu_seconds_total`, `go_goroutines`, `process_open_fds`) — bawaan
   client library Go. Sama persis di Podman maupun Docker.
-- Bukan metric container. CPU/RAM container butuh cAdvisor (hanya di Docker host);
-  rootless Podman tidak mengeksposnya.
 - Untuk bahasa lain, sesuaikan nama metric (mis. Python: `process_*` juga tersedia).
 
 ## 3. Onboard service baru
@@ -197,7 +195,7 @@ File khusus produksi:
 
 | File                        | Keterangan                                        |
 |-----------------------------|---------------------------------------------------|
-| `docker-compose.prod.yml`   | compose untuk Docker (memuat `cadvisor`)          |
+| `docker-compose.prod.yml`   | compose untuk Docker                              |
 | `alloy-config-docker.alloy` | Alloy baca log container Docker dari file JSON    |
 
 Jalankan di host Docker:
@@ -209,16 +207,9 @@ docker compose -f docker-compose.prod.yml up -d
 
 Perbedaan penting vs local:
 
-1. **Cara kerja container metrics**
-   - Local (Podman rootless): cAdvisor tidak bisa membaca cgroup container → dashboard container kosong.
-   - Docker: cAdvisor berjalan normal. **Aktifkan** job `cadvisor` di `prometheus.yml`
-     (blok komentar di bagian bawah) lalu restart Prometheus.
-2. **Sumber log**
+1. **Sumber log**
    - Local: journald → Alloy (`alloy-config.alloy`).
    - Docker: log container JSON → Alloy (`alloy-config-docker.alloy`).
-3. **Grafana password** di prod diambil dari `GRAFANA_ADMIN_PASSWORD` (wajib diset),
+2. **Grafana password** di prod diambil dari `GRAFANA_ADMIN_PASSWORD` (wajib diset),
    tidak di-hardcode seperti di local.
-4. Jangan pasang `podman-exporter` di Docker — tidak relevan.
-
-> Setelah mengaktifkan `cadvisor`, tambahkan panel/dashboard container bila perlu
-> (metric `container_cpu_usage_seconds_total`, `container_memory_working_set_bytes`).
+3. Jangan pasang `podman-exporter` di Docker — tidak relevan.

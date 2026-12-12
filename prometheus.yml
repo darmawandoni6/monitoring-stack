@@ -43,12 +43,3 @@ scrape_configs:
         regex: ""
         target_label: service
         replacement: "unknown"
-
-  # --- Produksi (Docker) ---
-  # cAdvisor jalan normal pada host Docker (bukan rootless Podman), sehingga
-  # bisa membaca cgroup container. Aktifkan blok ini saat deploy di Docker,
-  # dan pastikan service `cadvisor` ada di compose produksi.
-  #
-  # - job_name: "cadvisor"
-  #   static_configs:
-  #     - targets: ["cadvisor:8080"]
