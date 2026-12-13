@@ -38,6 +38,10 @@ services:
     restart: unless-stopped
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      # Contact point Telegram Grafana-managed (grafana-provisioning/alerting)
+      # Nilai dibaca dari ./secrets/ via wrapper start, atau export manual.
+      - GRAFANA_TELEGRAM_BOT_TOKEN
+      - GRAFANA_TELEGRAM_CHAT_ID
     volumes:
       - grafana-data:/var/lib/grafana
       - ./grafana-provisioning:/etc/grafana/provisioning:ro

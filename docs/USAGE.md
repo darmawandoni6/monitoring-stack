@@ -211,6 +211,78 @@ podman-compose up -d --force-recreate prometheus
 
 Verifikasi: `curl -s localhost:9090/api/v1/rules` → semua `health=ok`.
 
+### 9b. Alert dari UI Grafana (tanpa edit file)
+
+Grafana 13 memakai **Grafana-managed alert rules**: rule dievaluasi Grafana,
+dikirim lewat Contact point (bukan lewat `alerts.yml`/Alertmanager). Pilih ini
+bila butuh alert per-endpoint tanpa campur tangan DevOps.
+
+**Penting:** dashboard diprovision dengan `allowUiUpdates: false`, tetapi alert
+rule dari UI tetap bisa disimpan ke DB Grafana — **tidak** hilang saat
+`make dashboards` atau reload. Yang hilang: saat volume `grafana-data` dihapus.
+Rule dari UI bukan source of truth; rule permanen tetap ditulis di `alerts.yml`.
+
+Contoh: `GET /payments/{id}` di `demo-app` (500 saat `id=13`, 400 bila non-angka).
+
+**Buat rule**
+
+1. **Alerting → Alert rules → New alert rule**.
+2. *Query and conditions*:
+   - Name: `PaymentsHigh5xx`, Folder: `Services`,
+     Evaluation group: `payments`, interval `1m`.
+   - Datasource **Prometheus**.
+   - A: `sum(rate(http_requests_total{job="services",service="demo-app",path="/payments/:id",status=~"5.."}[5m]))`
+   - B: `sum(rate(http_requests_total{job="services",service="demo-app",path="/payments/:id"}[5m]))`
+   - **Add expression → Math**: C = `$A / $B`
+   - **Add expression → Reduce**: D = input C, `Last`
+   - **Add expression → Threshold**: E = input D, `is above` `0.05`
+   - Alert condition: **E**.
+3. *Define alert* — pending period `5m`. Labels **wajib**:
+   `severity=critical`, `service=demo-app`, `env=dev`, `team=demo`.
+   Tanpa `severity`/`service`, route dan inhibit di `alertmanager.yml` tidak cocok.
+   Summary: `5xx tinggi di endpoint /payments`
+   Description: `Error rate {{ $values.A.Value }} dari {{ $values.B.Value }} request melebihi 5%`
+4. *No data* → `OK`, *Error* → `OK` (jangan `Alerting`: trafik nol bukan insiden).
+5. *Notification policy*: kosongkan agar masuk root route `telegram-notifier`
+   berdasarkan label `severity`. Isi bila ingin Contact point terpisah.
+6. **Save rule and exit**.
+
+**Verifikasi**
+
+```sh
+curl -u admin:admin -s localhost:3000/api/v1/provisioning/alert-rules
+curl -u admin:admin -s localhost:3000/api/alertmanager/grafana/api/v2/alerts
+# picu: 60 request 5xx, tunggu 5m (+ evaluasi 1m)
+for i in $(seq 1 60); do curl -s -o /dev/null localhost:8080/payments/13; done
+```
+
+Terbukti di stack ini: 40 request `/payments/13` → rasio 5xx 85% di 2 menit →
+`ServiceHighErrorRateCritical` (threshold 25%) firing, lalu pulih setelah
+jendela 5m bersih (~6 menit).
+
+**Catatan `rate()` dan restart:** `http_requests_total` adalah counter, jadi
+nilainya reset ke 0 saat `demo-app` di-restart. Counter reset membuat `rate()`
+negatif dan **dibuang** sampai jendela range penuh — sekitar 5 menit tanpa data
+setelah setiap redeploy. Jangan mengira alert/latency rusak kalau panel kosong
+dan log Prometheus menampilkan `counter reset`.
+
+**Template pesan Telegram**
+
+Bila membuat Contact point Grafana (**Alerting → Contact points → New → Telegram**),
+isian Telegram di UI tidak menerima `parse_mode`, jadi tag HTML tampil mentah.
+Pakai template tanpa tag:
+
+```
+{{ if eq .Status "firing" }}FIRING{{ else }}RESOLVED{{ end }} [{{ .CommonLabels.severity }}]
+{{ .CommonLabels.alertname }} — {{ .CommonLabels.service }}
+{{ range .Alerts }}{{ .Annotations.summary }}
+{{ .Annotations.description }}{{ end }}
+```
+
+Bila ingin `🚨 <b>FIRING</b>` dan `<code>` (parse HTML), jangan pakai Contact point
+Grafana: pakai route `telegram-notifier` di `alertmanager.yml` (sudah `parse_mode: HTML`)
+— template-nya sudah ada di sana. Memakai keduanya = pesan terkirim dua kali.
+
 ## 10. Kredensial Telegram (secrets)
 
 Token Telegram **tidak** ditulis di `alertmanager.yml`. Alertmanager membacanya

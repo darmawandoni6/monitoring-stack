@@ -1,0 +1,29 @@
+apiVersion: 1
+
+# Contact point Telegram untuk alert Grafana-managed (rule dari UI/API).
+# Berbeda dari `telegram-notifier` di ../alertmanager.yml: file itu dipakai
+# Alertmanager Prometheus, file ini dipakai notifier internal Grafana.
+#
+# Bot token TIDAK ditulis di sini. Ambil dari environment agar aman di git:
+#   GRAFANA_TELEGRAM_BOT_TOKEN / GRAFANA_TELEGRAM_CHAT_ID
+# Sudah di-set di docker-compose.yml (dibaca dari ./secrets/bot_token).
+
+contactPoints:
+  - orgId: 1
+    name: telegram-notifier
+    receivers:
+      - uid: fg72a7ocdvsoxb
+        type: telegram
+        settings:
+          bottoken: $GRAFANA_TELEGRAM_BOT_TOKEN
+          chatid: $GRAFANA_TELEGRAM_CHAT_ID
+          parse_mode: HTML
+          message: |
+            {{ range .Alerts }}
+            <b>🚨 {{ .Annotations.summary }}</b>
+            {{ .Annotations.description }}
+            {{ if .Annotations.pagelink }}
+            <b>Log error:</b>
+            {{ .Annotations.pagelink }}{{ end }}
+            {{ end }}
+        disableResolveMessage: false

@@ -196,6 +196,22 @@ func main() {
 		}
 		c.JSON(http.StatusOK, gin.H{"id": id, "status": "ok"})
 	})
+	// Contoh API bisnis: /payments/:id. FullPath dihitung Gin (`/payments/:id`,
+	// bukan `/payments/42`), jadi label `path` tidak meledak jadi satu seri per id.
+	r.GET("/payments/:id", func(c *gin.Context) {
+		id := c.Param("id")
+		if _, err := strconv.Atoi(id); err != nil {
+			c.Error(fmt.Errorf("invalid payment id %q: must be a number", id))
+			c.JSON(http.StatusBadRequest, gin.H{"error": "id must be a number"})
+			return
+		}
+		if id == "13" {
+			c.Error(errors.New("payment gateway timeout"))
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "payment gateway timeout"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"id": id, "status": "paid"})
+	})
 	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
 
 	r.Run(":8080")
