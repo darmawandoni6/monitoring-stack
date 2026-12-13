@@ -30,13 +30,15 @@ Grafana → **Dashboards**:
   - Dropdown **Env** untuk filter. Klik nilai kolom **Service** untuk drill-down.
   - Panel tambahan: Services Up / Down, Total Request Rate, Request rate & Latency p95 per service (grafik).
 - **Folder `Services`** — satu dashboard per service (mis. `demo-app`), dibuat oleh
-  `make dashboards`. Layout 5 baris:
+  `make dashboards`. Layout 6 baris:
   1. **Stat** (6 panel, latar berwarna): Up | Error Rate 5xx % | Latency p95 | In-Flight |
      Request Rate | Memory RSS
   2. **Error + bukti**: Error Rate 5xx by Path | Live Log
   3. **Diagnosis**: Request Rate by Path | Latency p95 per Path
   4. **Status**: Status Code Breakdown (lebar penuh)
   5. **Resource** (proses app, bukan container): CPU % | Goroutines | Open FDs
+  6. **Jumlah error dari log** (Loki, ikut time picker): Error 5xx (range terpilih) |
+     Gagal request 4xx (range terpilih) | Error 5xx per Path
 - **Node Exporter Full** — CPU/RAM/disk host. **Tidak** diprovision (import manual).
 - **Prometheus Self-Monitoring** — health Prometheus. **Tidak** diprovision.
 

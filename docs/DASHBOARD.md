@@ -56,7 +56,7 @@ Panduan untuk dashboard per service (`Services → <nama-service>`). Untuk navig
 umum, lihat [USAGE.md](./USAGE.md) §2.
 
 Dashboard ini dibuat otomatis oleh `scripts/gen-dashboards.py` dari `targets/*.json`.
-Semua service punya 14 panel yang sama dalam 5 baris.
+Semua service punya 17 panel yang sama dalam 6 baris.
 
 ## Tata letak
 ```
@@ -70,6 +70,8 @@ Semua service punya 14 panel yang sama dalam 5 baris.
 │ Status Code Breakdown (lebar penuh)                     │  baris 4
 ├─────────┬─────────┬─────────┐
 │ CPU %   │Goroutine│ Open FDs│                             baris 5
+├─────────┼─────────┼─────────┤
+│ Err 5xx │ Err 4xx │ per Path│  (dari log, time picker)    baris 6
 └─────────┴─────────┴─────────┘
 ```
 
@@ -97,6 +99,27 @@ artinya sehat.
 | 5 | `CPU Usage (%)` | CPU proses (100% = satu core penuh) | idle |
 | 5 | `Goroutines` | jumlah goroutine Go aktif | service mati |
 | 5 | `Open FDs` | file/socket yang terbuka | service mati |
+| 6 | `Error 5xx (range terpilih)` | jumlah baris log `error` selama rentang time picker | tak ada error di rentang itu |
+| 6 | `Gagal request 4xx (range terpilih)` | jumlah baris log `warn` selama rentang time picker | tak ada request gagal |
+| 6 | `Error 5xx per Path` | endpoint penyumbang error, resolusi ikut zoom | tak ada error |
+
+### Baris 6 dihitung dari log, bukan metrik
+
+`http_requests_total` **reset tiap redeploy**, jadi `increase(...[24h])` bisa
+under-count. Log tak reset, jadi baris 6 memakai `count_over_time` di Loki:
+
+| Panel | Query |
+|---|---|
+| Error 5xx | `sum(count_over_time({service="..."} \| json \| level="error" [$__range]))` |
+| 4xx | `sum(count_over_time({service="..."} \| json \| level="warn" [$__range]))` |
+| per Path | `sum by (path) (count_over_time(... level="error" [$__interval]))` |
+
+`$__range` = total seluruh rentang; `$__interval` = resolusi bucket. Jadi ubah
+time picker (**Today**, tanggal custom, N hari) dan angkanya menyesuaikan —
+tak perlu edit query.
+
+**Batas:** retensi Loki 7 hari (`retention_period: 168h`). Rentang lebih lama
+= panel 0. Naikkan retensi di `loki-config.yaml` kalau butuh histori panjang.
 
 ### Kenapa p95, bukan rata-rata
 
