@@ -198,6 +198,26 @@ Ringkas. Versi rinci (per skenario, dengan query siap pakai):
 6. **Latency p95** tinggi tapi error 0 → **Latency p95 per Path** (baris 3).
 7. **Memory RSS / CPU / Goroutines** naik terus → kemungkinan bocor; perlu profil
    aplikasi, bukan dashboard.
+8. **Berapa error hari ini / tanggal tertentu?** Baris 6 dashboard (panel 15–17)
+   menghitung dari log Loki, bukan metrik:
+
+   | Panel | Query |
+   |---|---|
+   | Error 5xx (range terpilih) | `sum(count_over_time({service="..."} \| json \| level="error" [$__range]))` |
+   | Gagal request 4xx (range terpilih) | `sum(count_over_time({service="..."} \| json \| level="warn" [$__range]))` |
+   | Error 5xx per Path | `sum by (path) (count_over_time(... level="error" [$__interval]))` |
+
+   `$__range` = total seluruh rentang time picker; `$__interval` = resolusi
+   bucket (per menit saat zoom sempit, per hari saat rentang lebar). Jadi
+   tinggal ubah time picker: **Today**, rentang custom tanggal, atau berapa
+   hari lalu — query tak perlu diubah.
+
+   Kenapa log, bukan metrik: `http_requests_total` **reset tiap redeploy**,
+   jadi `increase(...[24h])` under-count. Log tak reset.
+
+   **Batas:** retensi Loki 7 hari (`retention_period: 168h` di
+   `loki-config.yaml`). Rentang lebih lama dari itu = panel kosong/0. Naikkan
+   retensi kalau butuh sebulan, dengan konsekuensi disk.
 
 ## 9. Tambah alert baru
 

@@ -136,6 +136,29 @@ def dashboard(svc):
                   {"h": 4, "w": 8, "x": 16, "y": 28},
                   options={"colorMode": "value", "graphMode": "area", "reduceOptions": {"calcs": ["lastNotNull"]}},
                   fieldConfig={"defaults": {"unit": "short"}, "overrides": []}),
+            # Baris 6: jumlah error dari log Loki, bukan metrik. Counter
+            # http_requests_total reset tiap redeploy, jadi tak bisa dipakai
+            # menghitung "error hari ini". Log tak reset. `$__range` mengikuti
+            # time picker (hari ini, 30 hari, rentang custom, ...).
+            panel(15, "stat", "Error 5xx (range terpilih)",
+                  f'sum(count_over_time({{service="{svc}"}} | json | level="error" [$__range]))',
+                  {"h": 4, "w": 8, "x": 0, "y": 32}, ds=DS_LOKI,
+                  options={"colorMode": "background", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}},
+                  fieldConfig={"defaults": {"unit": "short", "decimals": 0, "noValue": "0", "thresholds": {"mode": "absolute", "steps": [
+                      {"color": "green", "value": None}, {"color": "orange", "value": 1}, {"color": "red", "value": 100}]}},
+                      "overrides": []}),
+            panel(16, "stat", "Gagal request 4xx (range terpilih)",
+                  f'sum(count_over_time({{service="{svc}"}} | json | level="warn" [$__range]))',
+                  {"h": 4, "w": 8, "x": 8, "y": 32}, ds=DS_LOKI,
+                  options={"colorMode": "background", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}},
+                  fieldConfig={"defaults": {"unit": "short", "decimals": 0, "noValue": "0", "thresholds": {"mode": "absolute", "steps": [
+                      {"color": "green", "value": None}, {"color": "orange", "value": 1}]}},
+                      "overrides": []}),
+            panel(17, "timeseries", "Error 5xx per Path (dari log)",
+                  f'sum by (path) (count_over_time({{service="{svc}"}} | json | level="error" [$__interval]))',
+                  {"h": 4, "w": 8, "x": 16, "y": 32}, ds=DS_LOKI,
+                  targets=[{"refId": "A", "expr": f'sum by (path) (count_over_time({{service="{svc}"}} | json | level="error" [$__interval]))', "legendFormat": "{{path}}"}],
+                  fieldConfig={"defaults": {"unit": "short", "custom": {"drawStyle": "bars", "fillOpacity": 30, "stacking": {"mode": "normal"}}, "noValue": "0"}, "overrides": []}),
         ],
     }
 
