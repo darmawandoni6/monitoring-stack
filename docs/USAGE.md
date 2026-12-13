@@ -283,6 +283,55 @@ Bila ingin `🚨 <b>FIRING</b>` dan `<code>` (parse HTML), jangan pakai Contact 
 Grafana: pakai route `telegram-notifier` di `alertmanager.yml` (sudah `parse_mode: HTML`)
 — template-nya sudah ada di sana. Memakai keduanya = pesan terkirim dua kali.
 
+### 9c. Alert ber-link log (kontrak `endpoint_alert`)
+
+Alert mana pun — endpoint apa pun, tim apa pun — dikirim ke Telegram bila
+punya label `endpoint_alert=true`. Route-nya sudah ada di
+`grafana-provisioning/alerting/policies.yaml`, jadi tak perlu diubah per
+endpoint.
+
+Setiap rule yang memakai kontrak ini menyertakan tiga annotation:
+
+| Annotation | Isi |
+|---|---|
+| `summary` | satu baris judul alert |
+| `description` | detail angka (error rate, request/s) |
+| `pagelink` | URL Explore ke log terfilter — buat pakai `scripts/log-link.py` |
+
+Template contact point menampilkan `pagelink` hanya bila ada; rule tanpa
+annotation itu tetap terkirim tanpa link.
+
+**Membuat `pagelink`**
+
+```sh
+python3 scripts/log-link.py --service demo-app --path /payments/:id --level error
+python3 scripts/log-link.py --service demo-app --path /payments/:id --level warn --status 400
+```
+
+Tempel output apa adanya ke annotation `pagelink`. Script mengambil UID
+datasource Loki dari API Grafana (default `admin:admin` di `localhost:3000`),
+bukan hardcode.
+
+**Level log wajib cocok**
+
+| Metrik | Level log | Annotation |
+|---|---|---|
+| `status=~"5.."` | `error` | `--level error` |
+| `status=~"4.."` | `warn` | `--level warn --status 400` |
+
+Salah level = link terbuka kosong.
+
+**Batas:** label `path` hanya ada di log, tidak di metrik alert. Jadi `--path`
+harus ditulis literal dan tak bisa diturunkan otomatis dari label alert.
+
+**Checklist rule baru**
+
+1. `Alerting → Alert rules → + New alert rule`
+2. Isi query + threshold
+3. Label `endpoint_alert=true`
+4. Annotation `summary`, `description`, `pagelink`
+5. Save — langsung terkirim lewat route yang sama
+
 ## 10. Kredensial Telegram (secrets)
 
 Token Telegram **tidak** ditulis di `alertmanager.yml`. Alertmanager membacanya
